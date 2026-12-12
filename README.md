@@ -7,12 +7,49 @@
 
 Podsync converts YouTube, Vimeo, Odysee, Rumble, SoundCloud, Twitch, and local JSON playlist sources into RSS podcast feeds so you can download, sync, and listen to episodes offline in any podcast client.
 
-> **Fork Notice:** Maintained fork of [`mxpv/podsync`](https://github.com/mxpv/podsync) adding **Odysee**, **Rumble**, and **Local JSON** feed support, an **Admin API & Web UI** (live hot-reload, **Sync now**, failed-episode retry, and episode purge), **time-based retry backoff**, **custom filename templates + migration**, hardened non-root Docker execution, and the optional [**PodSync Scout**](./scout/README.md) companion service.
+> **Fork Notice:** Maintained fork of [`mxpv/podsync`](https://github.com/mxpv/podsync) adding **Odysee**, **Rumble**, and **Local JSON** feed support, a unified **Web Console & Built-In Media Player** (`/`, `/scout/`, `/admin/`), an **Admin API** (live hot-reload, **Sync now**, failed-episode retry, and episode purge), **time-based retry backoff**, **custom filename templates + migration**, hardened non-root Docker execution, and the optional [**PodSync Scout**](./scout/README.md) companion service.
+
+---
+
+## 🖥️ Web Console
+
+Podsync ships with a unified, zero-CDN web interface (`script-src 'self'`, `style-src 'self'`, `img-src 'self' data:`) unifying episode playback, AI interview discovery, and feed operations in a single dark-mode console.
+
+### Feeds, Queue Telemetry & Built-In Player (`/`)
+
+Browse all synchronized audio and video feeds in one place with a 14-day dispatch cadence chart, total listening-queue hours, format/feed filter chips, one-click episode deletion, and a persistent bottom audio/video player (`1.0x`–`2.0x` speed, `-15s`/`+30s` skip, session resume, and floating video monitor).
+
+![Podsync Feeds and Media Player](docs/img/ui-episodes.png)
+
+### Admin Sync Control & 12-Week Ingest Heatmap (`/admin/`)
+
+Monitor running and scheduled feeds ordered by priority, trigger immediate **Sync now** updates, expand failed downloads to inspect retry backoff schedules or **Retry Immediately**, hot-reload `config.toml`, and track 12-week ingest volume.
+
+![Podsync Admin Sync Control](docs/img/ui-admin-sync.png)
+
+### PodSync Scout — Automated Interview Discovery (`/scout/`)
+
+Optional companion service that searches YouTube for long-form interviews featuring your watched guests, verifies candidates locally with **Ollama** before adding them to `Auto Podcasts`, and lets you play, trust, or block-and-purge channels in one click.
+
+![PodSync Scout Discovered Interviews](docs/img/ui-scout-radar.png)
+
+### Spam, Clickbait & Duplicate Clip Deflection
+
+Third-party AI-narrated reaction uploads, shorter highlight clips uploaded on the same channel within your dedupe window, non-English uploads, and blocklisted channels are deflected automatically—with `+ Grab Anyway` rescue if you ever want an excluded video.
+
+![PodSync Scout Filtered Spam and Clips](docs/img/ui-scout-filtered.png)
+
+### Watched Voices & Ollama Spam Shield Rules
+
+Configure per-guest search queries, minimum duration and max age filters, local Ollama classification model + subscriber fallback threshold, same-channel clip dedupe window, and trusted/blocked channel policies.
+
+![PodSync Scout Rules and Ollama Shield](docs/img/ui-scout-shield.png)
 
 ---
 
 ## ✨ Features
 
+- **Unified Web Console (`/`, `/scout/`, `/admin/`):** Single-page dark-mode console with built-in audio/video playback, 14-day & 12-week activity charts, strict `'self'` CSP (zero external scripts/fonts), and CSRF-protected mutations.
 - **Platforms:** YouTube (channels, handles, playlists), Vimeo, Odysee, Rumble (channels, playlists, single videos), SoundCloud playlists, Twitch archives, and local read-only JSON feeds (`file:///...json`).
 - **Media & Encoding:** Configurable audio/video format, quality (`high`/`low`), `max_height`, custom `yt-dlp` formats/args, MP3 encoding, and automatic `yt-dlp` self-updates.
 - **Scheduling & Reliability:** Per-feed `update_period` or `cron_schedule`, HTTP 429 exponential rate-limit backoff, and time-based episode download retry backoff (automatically resets when `yt-dlp` updates).
