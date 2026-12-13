@@ -544,6 +544,12 @@ func TestWebUIWorksWithNoListingAndServesUnifiedShellRoutes(t *testing.T) {
 	assert.Equal(t, 2, strings.Count(rec.Body.String(), "credentials: 'same-origin'"))
 	// Scout episode cards show when the video was published.
 	assert.Contains(t, rec.Body.String(), "ep.published_at")
+	// XML-namespaced iTunes/Media RSS tags must use tag-name lookups rather than
+	// CSS querySelector('itunes\\:...'), which fails on xmlns:itunes documents.
+	assert.NotContains(t, rec.Body.String(), "itunes\\\\:")
+	assert.Contains(t, rec.Body.String(), "getElementsByTagName('itunes:image')")
+	assert.Contains(t, rec.Body.String(), "getElementsByTagName('itunes:duration')")
+	assert.Contains(t, rec.Body.String(), "getElementsByTagName('itunes:author')")
 
 	// Subdirectory listing (/ID1/) is still blocked with 404 while media files work
 	rec = httptest.NewRecorder()

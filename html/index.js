@@ -279,39 +279,90 @@
     return out;
   }
 
+  function directChild(parent, tagName) {
+    if (!parent || !parent.children) return null;
+    for (var i = 0; i < parent.children.length; i++) {
+      if (parent.children[i].tagName === tagName) return parent.children[i];
+    }
+    return null;
+  }
+
+  function directChildText(parent, tagName) {
+    var node = directChild(parent, tagName);
+    return node && node.textContent ? node.textContent.trim() : '';
+  }
+
+  function extractChannelImageUrl(ch) {
+    var itunesImg = directChild(ch, 'itunes:image');
+    var href = itunesImg && (itunesImg.getAttribute('href') || '').trim();
+    if (href) return href;
+
+    var chImg = directChild(ch, 'image');
+    return chImg ? directChildText(chImg, 'url') : '';
+  }
+
+  function extractItemImageUrl(item) {
+    var itunesImg = item.getElementsByTagName('itunes:image')[0] || item.querySelector('image[itunes]');
+    var href = itunesImg && (itunesImg.getAttribute('href') || '').trim();
+    if (href) return href;
+
+    var mediaThumb = item.getElementsByTagName('media:thumbnail')[0];
+    var thumbUrl = mediaThumb && (mediaThumb.getAttribute('url') || '').trim();
+    if (thumbUrl) return thumbUrl;
+
+    var mediaContents = item.getElementsByTagName('media:content');
+    for (var i = 0; i < mediaContents.length; i++) {
+      var mc = mediaContents[i];
+      var medium = (mc.getAttribute('medium') || '').toLowerCase();
+      var mtype = (mc.getAttribute('type') || '').toLowerCase();
+      var murl = (mc.getAttribute('url') || '').trim();
+      if (murl && (medium === 'image' || mtype.indexOf('image/') === 0)) return murl;
+    }
+
+    var plainImg = directChild(item, 'image');
+    if (plainImg) {
+      var plainHref = (plainImg.getAttribute('href') || '').trim();
+      if (plainHref) return plainHref;
+      var nestedUrl = directChildText(plainImg, 'url');
+      if (nestedUrl) return nestedUrl;
+      var txt = (plainImg.textContent || '').trim();
+      if (txt) return txt;
+    }
+    return '';
+  }
+
   function parseRSSFeed(xmlText, feedId, xmlUrl) {
     var doc = new DOMParser().parseFromString(xmlText, 'text/xml');
     if (doc.querySelector('parsererror')) return null;
     var ch = doc.querySelector('channel');
     if (!ch) return null;
 
-    var feedTitle = (ch.querySelector('title') && ch.querySelector('title').textContent) || feedId;
-    var feedLink = (ch.querySelector('link') && ch.querySelector('link').textContent) || '';
-    var chImageNode = ch.querySelector('itunes\\:image, image[itunes]');
-    var chCoverRaw = (chImageNode && chImageNode.getAttribute('href')) ||
-      (ch.querySelector('image url') && ch.querySelector('image url').textContent) || '';
+    var feedTitle = directChildText(ch, 'title') || feedId;
+    var feedLink = directChildText(ch, 'link');
+    var chCoverRaw = extractChannelImageUrl(ch);
     var feedCover = proxyThumbnail(chCoverRaw);
 
     var episodes = [];
     ch.querySelectorAll('item').forEach(function (item) {
-      var enc = item.querySelector('enclosure');
+      var enc = directChild(item, 'enclosure') || item.querySelector('enclosure');
       var encUrl = relativizeServerUrl((enc && enc.getAttribute('url')) || '');
       var encType = (enc && enc.getAttribute('type')) || '';
       var isVideo = encType.indexOf('video/') === 0 || /\.(mp4|m4v|webm|mkv)(\?|$)/i.test(encUrl);
 
-      var epImgNode = item.querySelector('itunes\\:image, image[itunes]');
-      var epImgRaw = (epImgNode && epImgNode.getAttribute('href')) || '';
-      var durRaw = (item.querySelector('itunes\\:duration, duration[itunes]') &&
-        item.querySelector('itunes\\:duration, duration[itunes]').textContent) || '';
-      var pubRaw = (item.querySelector('pubDate') && item.querySelector('pubDate').textContent) || '';
+      var epImgRaw = extractItemImageUrl(item);
+      var durNode = item.getElementsByTagName('itunes:duration')[0] ||
+        directChild(item, 'duration') ||
+        item.querySelector('duration[itunes]');
+      var durRaw = durNode && durNode.textContent ? durNode.textContent.trim() : '';
+      var pubRaw = directChildText(item, 'pubDate');
       var pubDate = pubRaw ? new Date(pubRaw) : new Date(0);
       if (isNaN(pubDate.getTime())) pubDate = new Date(0);
 
-      var guid = (item.querySelector('guid') && item.querySelector('guid').textContent) || encUrl;
-      var author = (item.querySelector('author') && item.querySelector('author').textContent) ||
-        (item.querySelector('itunes\\:author, author[itunes]') &&
-          item.querySelector('itunes\\:author, duration[itunes]') &&
-          item.querySelector('itunes\\:author, author[itunes]').textContent) || '';
+      var guid = directChildText(item, 'guid') || encUrl;
+      var authorNode = directChild(item, 'author') ||
+        item.getElementsByTagName('itunes:author')[0] ||
+        item.querySelector('author[itunes]');
+      var author = authorNode && authorNode.textContent ? authorNode.textContent.trim() : '';
 
       episodes.push({
         key: feedId + ':' + guid,
@@ -320,9 +371,9 @@
         feedTitle: feedTitle,
         feedLink: feedLink,
         feedUrl: xmlUrl,
-        title: (item.querySelector('title') && item.querySelector('title').textContent) || 'Untitled Episode',
-        description: toPlainText((item.querySelector('description') && item.querySelector('description').textContent) || ''),
-        link: (item.querySelector('link') && item.querySelector('link').textContent) || '',
+        title: directChildText(item, 'title') || 'Untitled Episode',
+        description: toPlainText(directChildText(item, 'description')),
+        link: directChildText(item, 'link'),
         author: author,
         pubDate: pubDate,
         durationSec: parseDurationSeconds(durRaw),
