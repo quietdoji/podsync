@@ -1,5 +1,5 @@
 /*
- * PodSync Unified "Gantry Ops" Console.
+ * PodSync Afterglow Console.
  *
  * Security invariants:
  * - Zero third-party scripts, fonts, or inline styles (strict CSP: script-src 'self'; style-src 'self').
@@ -30,6 +30,8 @@
   var state = {
     route: detectInitialRoute(),
     feedFilter: 'ALL',
+    oldestFirst: false,
+    expandedEpisodes: new Set(),
     formatFilter: 'all',
     searchQuery: '',
     scoutTab: 'added',
@@ -585,240 +587,85 @@
     renderAll();
   }
 
-  // --- Rendering: Topbar, Sidebar, Bento Histogram ---
-
-  function greetingByHour() {
-    var hr = new Date().getHours();
-    if (hr < 12) return 'Good morning';
-    if (hr < 18) return 'Good afternoon';
-    return 'Good evening';
-  }
-
-  function renderSidebar() {
-    ['episodes', 'scout', 'admin'].forEach(function (r) {
-      var btn = document.querySelector('.nav-item[data-route="' + r + '"]');
-      if (btn) btn.classList.toggle('is-active', state.route === r);
-    });
-
-    document.getElementById('navCountEpisodes').textContent = String(state.episodes.length);
-    document.getElementById('navCountScout').textContent = state.scoutReachable && state.scoutStatus
-      ? '+' + state.scoutStatus.counts.added
-      : '—';
-
-    var feedKeys = Object.keys(state.feedsById).sort();
-    document.getElementById('navCountAdmin').textContent = String(feedKeys.length);
-
-    var sbFeeds = document.getElementById('sidebarFeeds');
-    sbFeeds.replaceChildren();
-
-    var allBtn = dom('button', 'sidebar-feed-btn' + (state.route === 'episodes' && state.feedFilter === 'ALL' ? ' is-active' : ''));
-    allBtn.type = 'button';
-    allBtn.appendChild(dom('span', 'sidebar-feed-name', 'All Dispatches'));
-    allBtn.appendChild(dom('span', 'sidebar-feed-count', String(state.episodes.length)));
-    allBtn.addEventListener('click', function () {
-      state.feedFilter = 'ALL';
-      setRoute('episodes', true);
-    });
-    sbFeeds.appendChild(allBtn);
-
-    feedKeys.forEach(function (fid) {
-      var f = state.feedsById[fid];
-      var isScoutFeed = fid === 'AutoPodcasts' || f.provider === 'localjson';
-      var b = dom('button', 'sidebar-feed-btn' + (state.route === 'episodes' && state.feedFilter === fid ? ' is-active' : ''));
-      b.type = 'button';
-      b.appendChild(dom('span', 'sidebar-feed-name', (isScoutFeed ? '✦ ' : '') + (f.title || fid)));
-      b.appendChild(dom('span', 'sidebar-feed-count', String(f.episodeCount || 0)));
-      b.addEventListener('click', function () {
-        state.feedFilter = fid;
-        setRoute('episodes', true);
-      });
-      sbFeeds.appendChild(b);
-    });
-
-    // Bottom System Health Meter
-    var totalFailed = 0;
-    feedKeys.forEach(function (fid) {
-      totalFailed += state.feedsById[fid].failedCount || 0;
-    });
-    var healthMeter = document.getElementById('healthMeter');
-    var healthPct = document.getElementById('healthPct');
-    var healthDetail = document.getElementById('healthDetail');
-
-    if (totalFailed > 0) {
-      var okFeeds = Math.max(0, feedKeys.length - 1);
-      var pct = feedKeys.length > 0 ? Math.round((okFeeds / feedKeys.length) * 100) : 90;
-      healthPct.textContent = pct + '%';
-      healthMeter.value = pct;
-      healthDetail.textContent = totalFailed + ' download(s) in retry backoff';
-    } else if (state.adminSync && state.adminSync.busy) {
-      healthPct.textContent = 'BUSY';
-      healthMeter.value = 85;
-      healthDetail.textContent = 'Syncing feeds right now…';
-    } else {
-      healthPct.textContent = '100%';
-      healthMeter.value = 100;
-      healthDetail.textContent = feedKeys.length + ' feeds online • 0 failed';
+  // Static decorative waveform. Draw once, independently of feed polling.
+  function drawWave() {
+    var wave = document.getElementById('wave');
+    for (var n = 0; n < 47; n++) {
+      var t = n / 46;
+      var points = [];
+      for (var x = 0; x <= 680; x += 3) {
+        var envelope = Math.exp(-Math.pow((x - 430) / 161, 2));
+        var y = 83 + (t - 0.5) * 19 + 16 * Math.sin(x / 53 + t * 3) +
+          envelope * (41 * Math.sin(x / 38 + t * 4) + 19 * Math.cos(x / 22 - t * 2));
+        points.push(x + ',' + y.toFixed(1));
+      }
+      wave.appendChild(svgEl('polyline', {
+        points: points.join(' '), stroke: n < 8 ? '#ff9659' : '#ff581b', opacity: 0.8 - n * 0.012
+      }));
     }
   }
 
   function renderHeaderAndHero() {
-    var crumbs = {
-      episodes: 'OPERATE / EPISODES',
-      scout: 'CURATE / SCOUT RADAR',
-      admin: 'OPERATE / SYNC CONTROL'
-    };
-    document.getElementById('viewBreadcrumb').textContent = crumbs[state.route] || 'PODSYNC';
-    document.getElementById('greetingTitle').textContent = greetingByHour();
-
-    var feedKeys = Object.keys(state.feedsById);
-    var totalSeconds = 0;
-    state.episodes.forEach(function (ep) { totalSeconds += ep.durationSec || 0; });
-    var totalHours = (totalSeconds / 3600).toFixed(1);
-
-    var totalFailed = 0;
-    feedKeys.forEach(function (k) { totalFailed += state.feedsById[k].failedCount || 0; });
-
-    document.getElementById('topbarSub').textContent =
-      state.episodes.length + ' episodes ready across ' + feedKeys.length + ' feeds • ' + totalHours + ' hours queued';
-
-    var alertPill = document.getElementById('alertPill');
-    if (totalFailed > 0) {
-      alertPill.textContent = '● ' + totalFailed + ' IN RETRY';
-      alertPill.hidden = false;
-    } else if ((state.adminSync && state.adminSync.busy) || (state.scoutStatus && state.scoutStatus.scanning)) {
-      alertPill.textContent = '● RUNNING';
-      alertPill.hidden = false;
-    } else {
-      alertPill.hidden = true;
-    }
-
-    // Bento KPIs
-    document.getElementById('kpiEpisodes').textContent = String(state.episodes.length);
-    document.getElementById('kpiFeedsNominal').textContent = feedKeys.length + ' active feeds';
-    document.getElementById('kpiHours').textContent = totalHours;
-    document.getElementById('kpiFeedCount').textContent = String(feedKeys.length);
-    document.getElementById('kpiFeedSub').textContent = state.adminSync && state.adminSync.busy ? 'Sync in progress…' : 'Live in production';
-
-    if (state.scoutReachable && state.scoutStatus) {
-      document.getElementById('kpiScoutAdded').textContent = '+' + state.scoutStatus.counts.added;
-      document.getElementById('kpiScoutFiltered').textContent = String(state.scoutStatus.counts.filtered);
-      document.getElementById('kpiScoutSub').textContent = state.scoutStatus.scanning ? 'Scanning YouTube…' : 'Auto Podcasts feed';
-    } else {
-      document.getElementById('kpiScoutAdded').textContent = '—';
-      document.getElementById('kpiScoutFiltered').textContent = '—';
-    }
-
-    document.getElementById('kpiRetries').textContent = String(totalFailed);
-    document.getElementById('kpiRetriesSub').textContent = totalFailed > 0 ? 'Waiting for next retry' : 'All downloads nominal';
-
-    renderHistogramSvg();
-  }
-
-  function renderHistogramSvg() {
-    var svg = document.getElementById('activityChart');
-    svg.replaceChildren();
-
-    var days = 14;
-    var counts = new Array(days).fill(0);
-    var labels = [];
-    var now = new Date();
-    var todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-    var dayMs = 86400000;
-
-    for (var i = 0; i < days; i++) {
-      var d = new Date(todayStart - (days - 1 - i) * dayMs);
-      labels.push(d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }));
-    }
-
-    state.episodes.forEach(function (ep) {
-      var t = ep.pubDate.getTime();
-      if (t <= 0) return;
-      var epDay = new Date(ep.pubDate.getFullYear(), ep.pubDate.getMonth(), ep.pubDate.getDate()).getTime();
-      var diff = Math.round((todayStart - epDay) / dayMs);
-      if (diff >= 0 && diff < days) {
-        counts[days - 1 - diff]++;
-      }
+    document.querySelectorAll('.nav-item').forEach(function (btn) {
+      if (btn.dataset.route === state.route) btn.setAttribute('aria-current', 'page');
+      else btn.removeAttribute('aria-current');
     });
+    var titles = { episodes: 'Recent downloads', scout: 'Scout Radar', admin: 'Sync Control' };
+    document.getElementById('viewTitle').textContent = titles[state.route];
+    document.getElementById('scanAndSyncBtn').disabled = !state.adminReachable && !state.scoutReachable;
 
-    var maxCount = Math.max.apply(null, counts.concat([1]));
-    var latestActiveIdx = days - 1;
-    for (var j = days - 1; j >= 0; j--) {
-      if (counts[j] > 0) {
-        latestActiveIdx = j;
-        break;
-      }
+    var latest = 0;
+    var failed = Object.values(state.feedsById).some(function (f) { return f.failedCount > 0; });
+    (state.adminSync.feeds || []).forEach(function (feed) {
+      if (feed.failed || feed.state === 'failed') failed = true;
+      var end = Date.parse(feed.finished_at);
+      if (end > latest) latest = end;
+    });
+    var label = 'Refresh library';
+    if (latest) {
+      var minutes = Math.floor((Date.now() - latest) / 60000);
+      label = 'Last sync ' + (minutes < 1 ? 'just now' : minutes < 60 ? minutes + ' min ago' :
+        new Date(latest).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }));
     }
-
-    var chartH = 82;
-    var baseY = 88;
-    var slotW = 560 / days;
-    var barW = Math.round(slotW * 0.62);
-
-    var peakVal = 0;
-    var peakDay = '';
-
-    for (var k = 0; k < days; k++) {
-      var c = counts[k];
-      if (c >= peakVal) {
-        peakVal = c;
-        peakDay = labels[k];
-      }
-      var h = c === 0 ? 5 : Math.max(10, Math.round((c / maxCount) * chartH));
-      var x = Math.round(k * slotW + (slotW - barW) / 2);
-      var y = baseY - h;
-      var cls = c === 0 ? 'hist-bar-empty' : (k === latestActiveIdx ? 'hist-bar-peak' : 'hist-bar');
-      var rect = svgEl('rect', { x: x, y: y, width: barW, height: h, rx: 4, class: cls });
-      var title = svgEl('title');
-      title.textContent = labels[k] + ': ' + c + ' episode' + (c === 1 ? '' : 's');
-      rect.appendChild(title);
-      svg.appendChild(rect);
-    }
-
-    var axisLeft = svgEl('text', { x: 4, y: 104, class: 'hist-axis' });
-    axisLeft.textContent = labels[0];
-    var axisMid = svgEl('text', { x: 260, y: 104, class: 'hist-axis' });
-    axisMid.textContent = labels[7];
-    var axisRight = svgEl('text', { x: 522, y: 104, class: 'hist-axis' });
-    axisRight.textContent = 'TODAY';
-    svg.appendChild(axisLeft);
-    svg.appendChild(axisMid);
-    svg.appendChild(axisRight);
-
-    document.getElementById('chartPeakLabel').textContent =
-      peakVal > 0 ? ('PEAK ' + peakDay.toUpperCase() + ' • ' + peakVal + ' EPISODES') : '14-DAY DISPATCH CADENCE';
+    if (state.adminSync.busy) label = 'Syncing feeds…';
+    else if (state.scoutStatus && state.scoutStatus.scanning) label = 'Scanning…';
+    if (failed) label += ' · Check Sync Control';
+    var status = document.getElementById('syncStatus');
+    status.textContent = label;
+    status.classList.toggle('warning', failed);
   }
 
-  // --- View 1: Episodes ---
+  function publishedHeading(date) {
+    var today = new Date();
+    var yesterday = new Date();
+    yesterday.setDate(today.getDate() - 1);
+    var title = date.toDateString() === today.toDateString() ? 'Today' :
+      date.toDateString() === yesterday.toDateString() ? 'Yesterday' :
+      date.toLocaleDateString([], { weekday: 'long' });
+    var heading = dom('h2', 'date-heading', date.getTime() ? title : 'Undated');
+    if (date.getTime()) heading.appendChild(dom('span', '', date.toLocaleDateString('en-GB', {
+      day: 'numeric', month: 'short', year: date.getFullYear() === today.getFullYear() ? undefined : 'numeric'
+    })));
+    return heading;
+  }
 
   function renderEpisodesView() {
-    var chipWrap = document.getElementById('episodeFeedChips');
-    chipWrap.replaceChildren();
-
-    var allChip = dom('button', 'chip' + (state.feedFilter === 'ALL' ? ' is-active' : ''), 'All Feeds');
-    allChip.type = 'button';
-    allChip.addEventListener('click', function () {
-      state.feedFilter = 'ALL';
-      renderSidebar();
-      renderEpisodesView();
+    var select = document.getElementById('feedSelect');
+    select.replaceChildren(new Option('All feeds', 'ALL'));
+    Object.keys(state.feedsById).sort().forEach(function (id) {
+      select.add(new Option(state.feedsById[id].title || id, id));
     });
-    chipWrap.appendChild(allChip);
-
-    Object.keys(state.feedsById).sort().forEach(function (fid) {
-      var f = state.feedsById[fid];
-      var isScout = fid === 'AutoPodcasts' || f.provider === 'localjson';
-      var ch = dom('button', 'chip' + (state.feedFilter === fid ? ' is-active' : ''),
-        (isScout ? '✦ ' : '') + (f.title || fid));
-      ch.type = 'button';
-      ch.addEventListener('click', function () {
-        state.feedFilter = fid;
-        renderSidebar();
-        renderEpisodesView();
-      });
-      chipWrap.appendChild(ch);
-    });
+    if (!state.feedsById[state.feedFilter]) state.feedFilter = 'ALL';
+    select.value = state.feedFilter;
+    var order = document.getElementById('order');
+    order.title = state.oldestFirst ? 'Oldest first' : 'Newest first';
+    order.setAttribute('aria-label', 'Publication date: ' + order.title + '. Reverse order');
+    order.querySelector('span').textContent = order.title;
 
     document.querySelectorAll('#episodeFormatChips .chip').forEach(function (btn) {
-      btn.classList.toggle('is-active', btn.getAttribute('data-format') === state.formatFilter);
+      var selected = btn.dataset.format === state.formatFilter;
+      btn.classList.toggle('is-active', selected);
+      btn.setAttribute('aria-pressed', String(selected));
     });
 
     var q = state.searchQuery.toLowerCase();
@@ -844,86 +691,83 @@
     }
 
     var media = document.getElementById('mediaElement');
+    if (state.oldestFirst) filtered.reverse();
+    var previousDay;
     filtered.forEach(function (ep) {
+      var day = ep.pubDate.toDateString();
+      if (day !== previousDay) listEl.appendChild(publishedHeading(ep.pubDate));
+      previousDay = day;
       var isCurrent = state.nowPlaying && state.nowPlaying.key === ep.key;
       var isActivelyPlaying = isCurrent && !media.paused;
 
       var card = dom('article', 'ep-card' + (isCurrent ? ' is-playing' : ''));
 
-      var left = dom('div', 'ep-left');
-      var playBtn = dom('button', 'play-circle' + (isActivelyPlaying ? ' is-accent' : ''), isActivelyPlaying ? '❚❚' : '▶');
-      playBtn.type = 'button';
-      playBtn.disabled = !ep.enclosureUrl;
-      playBtn.title = ep.enclosureUrl ? 'Play episode' : 'No media available';
-      playBtn.addEventListener('click', function () {
-        playOrToggleEpisode(ep);
-      });
-      left.appendChild(playBtn);
-      left.appendChild(createCoverBox(ep.image, ep.feedTitle, false));
-      card.appendChild(left);
+      var play = dom('button', 'artwork');
+      play.title = isActivelyPlaying ? 'Pause' : 'Play';
+      play.setAttribute('aria-label', play.title + ' ' + ep.title);
+      play.disabled = !ep.enclosureUrl;
+      play.appendChild(createCoverBox(ep.image, ep.feedTitle, false));
+      play.appendChild(dom('span', 'overlay', isActivelyPlaying ? '❚❚' : '▶'));
+      play.addEventListener('click', function () { playOrToggleEpisode(ep); });
+      card.appendChild(play);
 
-      var body = dom('div', 'ep-body');
-      var meta = dom('div', 'ep-meta-row');
-
-      var feedBtn = dom('button', 'tag-chip', ep.feedTitle);
-      feedBtn.type = 'button';
-      feedBtn.addEventListener('click', function () {
+      var body = dom('div', 'summary');
+      var title = dom('button', 'episode-title', ep.title);
+      var feed = dom('button', 'source', ep.feedTitle);
+      feed.title = 'Filter by feed';
+      feed.addEventListener('click', function () {
         state.feedFilter = ep.feedId;
-        renderSidebar();
         renderEpisodesView();
       });
-      meta.appendChild(feedBtn);
+      body.append(title, feed);
+      card.appendChild(body);
+      var duration = dom('span', 'duration', ep.durationLabel || '—');
+      duration.title = ep.isVideo ? 'Video' : 'Audio';
+      var glyph = svgEl('svg', { width: 16, height: 16, viewBox: '0 0 24 24' });
+      glyph.appendChild(svgEl('path', { d: ep.isVideo ? 'M3 6h12v12H3zM15 10l6-3v10l-6-3' : 'M3 10v4m4-8v12m5-16v20m5-15v10m4-7v4' }));
+      duration.prepend(glyph);
+      var time = dom('time', 'published', ep.pubDate.getTime() ?
+        ep.pubDate.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '');
+      time.title = 'Publication time';
+      var more = dom('button', 'more', '•••');
+      more.setAttribute('aria-label', 'Details for ' + ep.title);
+      card.append(duration, time, more);
 
-      var scoutInfo = state.scoutByVideoId[ep.id];
-      if (scoutInfo && scoutInfo.matched_person) {
-        var guestBtn = dom('button', 'tag-chip tag-scout', '✦ ' + scoutInfo.matched_person);
-        guestBtn.type = 'button';
-        guestBtn.title = 'View in Scout Radar';
-        guestBtn.addEventListener('click', function () {
+      var details = dom('div', 'episode-details');
+      details.hidden = !state.expandedEpisodes.has(ep.key);
+      more.setAttribute('aria-expanded', String(!details.hidden));
+      title.setAttribute('aria-expanded', String(!details.hidden));
+      function toggleDetails() {
+        details.hidden = !details.hidden;
+        if (details.hidden) state.expandedEpisodes.delete(ep.key);
+        else state.expandedEpisodes.add(ep.key);
+        more.setAttribute('aria-expanded', String(!details.hidden));
+        title.setAttribute('aria-expanded', String(!details.hidden));
+      }
+      more.addEventListener('click', toggleDetails);
+      title.addEventListener('click', toggleDetails);
+      if (ep.author) details.appendChild(dom('strong', '', ep.author));
+      if (ep.description) details.appendChild(dom('p', '', ep.description));
+      var acts = dom('div', 'ep-actions');
+      var scout = state.scoutByVideoId[ep.id];
+      if (scout && scout.matched_person) {
+        var guest = dom('button', 'tag-chip tag-scout', '✦ ' + scout.matched_person);
+        guest.addEventListener('click', function () {
           state.scoutTab = 'added';
           setRoute('scout', true);
         });
-        meta.appendChild(guestBtn);
+        acts.appendChild(guest);
       }
-
-      if (ep.isVideo) {
-        meta.appendChild(dom('span', 'status-pill pill-neutral', 'VIDEO'));
+      var href = safeHttpUrl(ep.link);
+      if (href) {
+        var source = dom('a', 'btn btn-secondary btn-xs', 'Original');
+        source.href = href;
+        source.target = '_blank';
+        source.rel = 'noopener noreferrer';
+        acts.appendChild(source);
       }
-      if (ep.author) {
-        meta.appendChild(dom('span', '', ep.author));
-      }
-      var dateStr = formatShortDate(ep.pubDate);
-      if (dateStr) {
-        meta.appendChild(dom('span', '', '• ' + dateStr));
-      }
-      body.appendChild(meta);
-
-      var h3 = dom('h3', 'ep-title');
-      var extUrl = safeHttpUrl(ep.link);
-      if (extUrl) {
-        var a = dom('a', '', ep.title);
-        a.href = extUrl;
-        a.target = '_blank';
-        a.rel = 'noopener noreferrer';
-        h3.appendChild(a);
-      } else {
-        h3.textContent = ep.title;
-      }
-      body.appendChild(h3);
-
-      if (ep.description) {
-        body.appendChild(dom('p', 'ep-desc', ep.description));
-      }
-      card.appendChild(body);
-
-      var right = dom('div', 'ep-right');
-      if (ep.durationLabel) {
-        right.appendChild(dom('span', 'dur-pill', ep.durationLabel));
-      }
-
-      var acts = dom('div', 'ep-actions');
       if (ep.enclosureUrl) {
-        var dl = dom('a', 'btn btn-secondary btn-xs', '⤓');
+        var dl = dom('a', 'btn btn-secondary btn-xs', 'Download');
         dl.href = ep.enclosureUrl;
         dl.target = '_blank';
         dl.rel = 'noopener noreferrer';
@@ -939,7 +783,7 @@
       acts.appendChild(opsBtn);
 
       if (state.adminReachable && ep.id) {
-        var delBtn = dom('button', 'btn btn-danger btn-xs', '✕');
+        var delBtn = dom('button', 'btn btn-danger btn-xs', 'Delete');
         delBtn.type = 'button';
         delBtn.title = 'Delete episode from feed';
         delBtn.addEventListener('click', function () {
@@ -957,8 +801,8 @@
         acts.appendChild(delBtn);
       }
 
-      right.appendChild(acts);
-      card.appendChild(right);
+      details.appendChild(acts);
+      card.appendChild(details);
       listEl.appendChild(card);
     });
   }
@@ -1344,6 +1188,11 @@
       listEl.appendChild(dom('div', 'empty-card', 'No feeds configured or Admin API locked.'));
     }
 
+    var query = state.searchQuery.toLowerCase();
+    ids = ids.filter(function (id) {
+      return (id + ' ' + state.feedsById[id].title).toLowerCase().includes(query);
+    });
+    if (query && !ids.length) listEl.appendChild(dom('div', 'empty-card', 'No feeds match your search.'));
     ids.forEach(function (fid, idx) {
       var meta = state.feedsById[fid];
       var sf = syncById[fid] || { id: fid, state: 'idle' };
@@ -1552,6 +1401,7 @@
       return;
     }
 
+    document.getElementById('playerDeck').hidden = false;
     state.nowPlaying = ep;
     media.src = ep.enclosureUrl;
     media.playbackRate = SPEEDS[state.speedIdx];
@@ -1605,7 +1455,7 @@
   // --- Master Render ---
 
   function renderAll() {
-    renderSidebar();
+
     renderHeaderAndHero();
 
     document.getElementById('view-episodes').hidden = state.route !== 'episodes';
@@ -1632,17 +1482,34 @@
     });
 
     var searchInput = document.getElementById('globalSearch');
+    drawWave();
+    var toggle = document.getElementById('searchToggle');
+    function showSearch(open) {
+      searchInput.hidden = !open;
+      toggle.setAttribute('aria-expanded', String(open));
+      if (open) searchInput.focus();
+      else {
+        searchInput.value = '';
+        searchInput.dispatchEvent(new Event('input'));
+        toggle.focus();
+      }
+    }
+    toggle.addEventListener('click', function () { showSearch(searchInput.hidden); });
+    searchInput.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape') showSearch(false);
+    });
     searchInput.addEventListener('input', function () {
       state.searchQuery = searchInput.value.trim();
       if (state.route === 'episodes') renderEpisodesView();
       else if (state.route === 'scout') renderScoutView();
+      else renderAdminView();
     });
 
     document.addEventListener('keydown', function (ev) {
       if (ev.key === '/' && document.activeElement !== searchInput &&
           !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) {
         ev.preventDefault();
-        searchInput.focus();
+        showSearch(true);
       }
     });
 
@@ -1661,17 +1528,14 @@
       });
     });
 
-    // Bento quick jumps
-    document.getElementById('cardJumpFeeds').addEventListener('click', function () { setRoute('admin', true); });
-    document.getElementById('cardJumpScoutAdded').addEventListener('click', function () {
-      state.scoutTab = 'added';
-      setRoute('scout', true);
+    document.getElementById('feedSelect').addEventListener('change', function (event) {
+      state.feedFilter = event.target.value;
+      renderEpisodesView();
     });
-    document.getElementById('cardJumpScoutFiltered').addEventListener('click', function () {
-      state.scoutTab = 'filtered';
-      setRoute('scout', true);
+    document.getElementById('order').addEventListener('click', function () {
+      state.oldestFirst = !state.oldestFirst;
+      renderEpisodesView();
     });
-    document.getElementById('cardJumpRetries').addEventListener('click', function () { setRoute('admin', true); });
 
     // Format chips
     document.querySelectorAll('#episodeFormatChips .chip').forEach(function (btn) {

@@ -4,81 +4,32 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="referrer" content="no-referrer">
-  <title>PodSync — Operations &amp; Feeds</title>
+  <title>PodSync — Afterglow</title>
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-  <div class="app-shell">
-    <aside class="sidebar" aria-label="Primary navigation">
-      <div class="sidebar-top">
-        <div class="brand-row">
-          <div class="brand-mark" aria-hidden="true">P</div>
-          <div class="brand-copy">
-            <span class="brand-name">PodSync</span>
-            <span class="brand-env">PRODUCTION</span>
-          </div>
-        </div>
-
-        <div class="nav-section">
-          <div class="nav-heading">PIPELINE</div>
-          <button type="button" class="nav-item is-active" data-route="episodes" id="navEpisodes">
-            <span class="nav-label">Episodes</span>
-            <span class="nav-count" id="navCountEpisodes">0</span>
-          </button>
-          <button type="button" class="nav-item" data-route="scout" id="navScout">
-            <span class="nav-label">Scout Radar</span>
-            <span class="nav-count" id="navCountScout">—</span>
-          </button>
-          <button type="button" class="nav-item" data-route="admin" id="navAdmin">
-            <span class="nav-label">Sync Control</span>
-            <span class="nav-count" id="navCountAdmin">0</span>
-          </button>
-        </div>
-
-        <div class="nav-section nav-feeds-section">
-          <div class="nav-heading">FEEDS</div>
-          <div id="sidebarFeeds" class="sidebar-feeds"></div>
-        </div>
+  <header class="mast">
+    <div class="brand"><svg width="35" height="36" viewBox="0 0 35 36" stroke="#ff682c" stroke-width="4.7" stroke-linecap="round"><path d="M3 15v7M10 9v20M17 3v30M24 8v17M31 13v6"/></svg>PodSync</div>
+    <nav aria-label="Primary">
+      <button class="nav-item" data-route="episodes"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>Downloads</button>
+      <button class="nav-item" data-route="scout"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-8-8M16 12a4 4 0 1 1-4-4m0 4L21 3"/></svg>Scout Radar</button>
+      <button class="nav-item" data-route="admin"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 4v6h-6M3 20v-6h6M4 9a8.5 8.5 0 0 1 16-1l1 2M3 14l1 2a8.5 8.5 0 0 0 16-1"/></svg>Sync Control</button>
+    </nav>
+    <div class="utilities">
+      <button id="searchToggle" aria-label="Search (/)" aria-controls="globalSearch" aria-expanded="false"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M17 17l5 5M19 11a8 8 0 1 1-16 0 8 8 0 1 1 16 0"/></svg></button>
+      <button id="scanAndSyncBtn" disabled><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 4v6h-6M3 20v-6h6M4 9a8.5 8.5 0 0 1 16-1l1 2M3 14l1 2a8.5 8.5 0 0 0 16-1"/></svg>Scan &amp; Sync</button>
+    </div>
+  </header>
+  <div class="workspace">
+    <div class="hero">
+      <svg id="wave" aria-hidden="true" viewBox="0 0 680 160" preserveAspectRatio="none"></svg>
+      <h1 id="viewTitle">Recent downloads</h1>
+      <div class="status">
+        <button id="refreshAllBtn" title="Refresh data"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 4v6h-6M3 20v-6h6M4 9a8.5 8.5 0 0 1 16-1l1 2M3 14l1 2a8.5 8.5 0 0 0 16-1"/></svg><span id="syncStatus">Loading…</span></button>
+        <button id="unlockBtn" hidden>API token</button>
       </div>
-
-      <div class="sidebar-bottom">
-        <div class="quota-card">
-          <div class="quota-header">
-            <span id="healthLabel">SYSTEM HEALTH</span>
-            <span class="quota-pct" id="healthPct">100%</span>
-          </div>
-          <div class="quota-value" id="healthDetail">Checking feeds…</div>
-          <progress id="healthMeter" class="gantry-progress" value="100" max="100"></progress>
-        </div>
-
-        <div class="sidebar-footer-links">
-          <a href="/podsync.opml" target="_blank" rel="noopener noreferrer" class="footer-pill">⤓ OPML</a>
-          <button type="button" id="unlockBtn" class="footer-pill" hidden>🔑 Token</button>
-        </div>
-      </div>
-    </aside>
-
-    <div class="workspace">
-      <header class="topbar">
-        <div class="topbar-left">
-          <div class="breadcrumb" id="viewBreadcrumb">OPERATE / EPISODES</div>
-          <div class="greeting-row">
-            <h1 class="greeting-title" id="greetingTitle">PodSync Briefing</h1>
-            <span id="alertPill" class="status-pill pill-warn" hidden></span>
-          </div>
-          <p class="topbar-sub" id="topbarSub">Loading pipeline telemetry…</p>
-        </div>
-
-        <div class="topbar-right">
-          <div class="search-box">
-            <span class="search-icon" aria-hidden="true">⌕</span>
-            <input id="globalSearch" type="search" placeholder="Search episodes, guests, feeds… (/)" autocomplete="off">
-          </div>
-          <button type="button" id="refreshAllBtn" class="btn btn-secondary" title="Refresh all data">↻ Refresh</button>
-          <button type="button" id="scanAndSyncBtn" class="btn btn-accent">+ Scan &amp; Sync</button>
-        </div>
-      </header>
-
+    </div>
+    <input id="globalSearch" aria-label="Search episodes, guests and feeds" type="search" placeholder="Search episodes, guests, feeds… (Esc to close)" autocomplete="off" hidden>
       <section id="tokenDrawer" class="token-drawer" hidden>
         <form id="tokenForm" class="token-form" autocomplete="off">
           <span class="token-label">Direct API Token (only needed outside LAN proxy):</span>
@@ -88,83 +39,18 @@
         </form>
       </section>
 
-      <section class="bento-hero" aria-label="Pipeline overview">
-        <div class="bento-card bento-chart-card">
-          <div class="chart-header">
-            <div>
-              <div class="micro-label">EPISODES READY</div>
-              <div class="kpi-row">
-                <span class="kpi-giant" id="kpiEpisodes">0</span>
-                <span class="kpi-sub" id="kpiFeedsNominal">across feeds</span>
-              </div>
-            </div>
-            <div class="chart-header-right">
-              <div class="micro-label">LISTENING QUEUE</div>
-              <div class="kpi-medium"><span id="kpiHours">0.0</span> <span class="muted-unit">/ hours</span></div>
-            </div>
-          </div>
-
-          <div class="chart-stage">
-            <svg id="activityChart" class="histogram-svg" viewBox="0 0 560 108" preserveAspectRatio="none" role="img" aria-label="14-day episode activity"></svg>
-          </div>
-
-          <div class="chart-footer">
-            <span id="chartPeakLabel">14-DAY DISPATCH CADENCE</span>
-            <span id="chartRightLabel">LOCAL STORAGE • STRICT CSP</span>
-          </div>
-        </div>
-
-        <div class="bento-mini-grid">
-          <button type="button" class="bento-card mini-stat" id="cardJumpFeeds">
-            <div class="mini-top">
-              <span class="micro-label">FEEDS</span>
-              <span class="mini-glyph" aria-hidden="true">⇄</span>
-            </div>
-            <div class="kpi-large" id="kpiFeedCount">0</div>
-            <div class="mini-foot" id="kpiFeedSub">Configured sources</div>
-          </button>
-
-          <button type="button" class="bento-card mini-stat" id="cardJumpScoutAdded">
-            <div class="mini-top">
-              <span class="micro-label">SCOUTED</span>
-              <span class="mini-glyph" aria-hidden="true">✦</span>
-            </div>
-            <div class="kpi-large" id="kpiScoutAdded">—</div>
-            <div class="mini-foot" id="kpiScoutSub">AI guest matches</div>
-          </button>
-
-          <button type="button" class="bento-card mini-stat" id="cardJumpScoutFiltered">
-            <div class="mini-top">
-              <span class="micro-label">SHIELDED</span>
-              <span class="mini-glyph" aria-hidden="true">⊘</span>
-            </div>
-            <div class="kpi-large" id="kpiScoutFiltered">—</div>
-            <div class="mini-foot">Clips &amp; spam deflected</div>
-          </button>
-
-          <button type="button" class="bento-card mini-stat" id="cardJumpRetries">
-            <div class="mini-top">
-              <span class="micro-label">QUEUE ITEMS</span>
-              <span class="mini-glyph" aria-hidden="true">↻</span>
-            </div>
-            <div class="kpi-large" id="kpiRetries">0</div>
-            <div class="mini-foot" id="kpiRetriesSub">All downloads nominal</div>
-          </button>
-        </div>
-      </section>
-
       <main class="main-stage">
         <!-- VIEW 1: EPISODES -->
         <section id="view-episodes" class="view-panel">
-          <div class="filter-bar">
-            <div id="episodeFeedChips" class="chip-group"></div>
-            <div id="episodeFormatChips" class="chip-group">
-              <button type="button" class="chip is-active" data-format="all">All Formats</button>
-              <button type="button" class="chip" data-format="audio">Audio</button>
-              <button type="button" class="chip" data-format="video">Video</button>
+          <div class="filters">
+            <label><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4a16 16 0 0 1 16 16M4 10a10 10 0 0 1 10 10M5 18a1 1 0 1 0 .1 0"/></svg><select id="feedSelect" aria-label="Filter by feed"></select><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></label>
+            <div id="episodeFormatChips">
+              <button class="chip" data-format="all">All</button>
+              <button class="chip" data-format="audio">Audio</button>
+              <button class="chip" data-format="video">Video</button>
             </div>
+            <button id="order"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h11M3 11h8M3 16h5M18 5v15l-4-4m4 4 4-4"/></svg><span>Newest first</span></button>
           </div>
-
           <div id="episodesLoading" class="empty-card">Loading episodes from feeds…</div>
           <div id="episodesError" class="empty-card error-card" hidden></div>
           <div id="episodesList" class="episodes-stack"></div>
@@ -321,7 +207,7 @@
           </div>
         </section>
       </main>
-    </div>
+      <a class="opml" href="/podsync.opml">Download OPML</a>
   </div>
 
   <!-- Floating Video Monitor (for video feeds when toggled open) -->
@@ -334,7 +220,7 @@
   </div>
 
   <!-- Persistent Bottom Transport Bar -->
-  <footer class="player-deck" id="playerDeck" aria-label="Media player">
+  <footer hidden class="player-deck" id="playerDeck" aria-label="Media player">
     <div class="player-left">
       <button type="button" id="playerToggleBtn" class="play-circle is-accent" disabled title="Play or pause">▶</button>
       <button type="button" id="playerBackBtn" class="transport-btn" disabled title="Back 15 seconds">-15s</button>

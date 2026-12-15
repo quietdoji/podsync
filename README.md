@@ -13,13 +13,22 @@ Podsync converts YouTube, Vimeo, Odysee, Rumble, SoundCloud, Twitch, and local J
 
 ## 🖥️ Web Console
 
-Podsync ships with a unified, zero-CDN web interface (`script-src 'self'`, `style-src 'self'`, `img-src 'self' data:`) unifying episode playback, AI interview discovery, and feed operations in a single dark-mode console.
+**Afterglow** brings downloads, Scout Radar and Sync Control together in a responsive dark interface. All scripts and styles are served locally. The screenshots below use sample feeds and artwork.
 
-### Feeds, Queue Telemetry & Built-In Player (`/`)
+### Recent downloads and built-in player (`/`)
 
-Browse all synchronized audio and video feeds in one place with a 14-day dispatch cadence chart, total listening-queue hours, format/feed filter chips, one-click episode deletion, and a persistent bottom audio/video player (`1.0x`–`2.0x` speed, `-15s`/`+30s` skip, session resume, and floating video monitor).
+Browse downloaded episodes grouped by RSS publication date. Filter by feed or format, reverse the order, or press **/** to search. Select the title or **•••** for the full description, original link, file download and feed actions.
 
-![Podsync Feeds and Media Player](docs/img/ui-episodes.png)
+Select the cover to play or pause. The player stays available across views with speed controls, 15-second rewind, 30-second skip, session resume and a floating video monitor.
+
+![Afterglow downloads grouped by publication date](docs/img/ui-episodes.png)
+
+<details>
+<summary>Mobile preview</summary>
+
+![Recent downloads on a phone](docs/img/ui-mobile.png)
+
+</details>
 
 ### Admin Sync Control & 12-Week Ingest Heatmap (`/admin/`)
 
@@ -49,7 +58,7 @@ Configure per-guest search queries, minimum duration and max age filters, local 
 
 ## ✨ Features
 
-- **Unified Web Console (`/`, `/scout/`, `/admin/`):** Single-page dark-mode console with built-in audio/video playback, 14-day & 12-week activity charts, strict `'self'` CSP (zero external scripts/fonts), and CSRF-protected mutations.
+- **Unified Web Console (`/`, `/scout/`, `/admin/`):** Single-page dark-mode console with built-in audio/video playback, a 12-week activity heatmap in Sync Control, strict `'self'` CSP (zero external scripts/fonts), and CSRF-protected mutations.
 - **Platforms:** YouTube (channels, handles, playlists), Vimeo, Odysee, Rumble (channels, playlists, single videos), SoundCloud playlists, Twitch archives, and local read-only JSON feeds (`file:///...json`).
 - **Media & Encoding:** Configurable audio/video format, quality (`high`/`low`), `max_height`, custom `yt-dlp` formats/args, MP3 encoding, and automatic `yt-dlp` self-updates.
 - **Scheduling & Reliability:** Per-feed `update_period` or `cron_schedule`, HTTP 429 exponential rate-limit backoff, and time-based episode download retry backoff (automatically resets when `yt-dlp` updates).
